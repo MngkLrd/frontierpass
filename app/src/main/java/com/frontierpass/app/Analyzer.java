@@ -34,8 +34,9 @@ public final class Analyzer {
     };
     private static final String GOOD="вкусн|отличн|хорош|прекрас|приятн|вежлив|дружелюб|быстро|уютн|чист|удобн|разумн|доступн|недорог|свеж|понрав|рекоменд|замечатель|великолеп|great|good|excellent|friendly|delicious|clean|quick|cozy|affordable|lovely|recommend";
     private static final String BAD="невкусн|плох|ужас|груб|хам|долго|гряз|дорог|завыш|медлен|холодн|шумн|невежлив|разочар|несвеж|неприят|неудоб|bad|awful|terrible|rude|slow|dirty|expensive|cold|noisy|disappoint|overpriced";
-    private static final java.util.regex.Pattern POS=java.util.regex.Pattern.compile("(?:^|[^\\p{L}])(?:"+GOOD+")\\p{L}*",java.util.regex.Pattern.UNICODE_CHARACTER_CLASS);
-    private static final java.util.regex.Pattern NEG=java.util.regex.Pattern.compile("(?:^|[^\\p{L}])(?:"+BAD+")\\p{L}*",java.util.regex.Pattern.UNICODE_CHARACTER_CLASS);
+    // Android ICU already uses Unicode classes; the Java UNICODE_CHARACTER_CLASS flag throws on Android.
+    private static final java.util.regex.Pattern POS=java.util.regex.Pattern.compile("(?:^|[^\\p{L}])(?:"+GOOD+")\\p{L}*");
+    private static final java.util.regex.Pattern NEG=java.util.regex.Pattern.compile("(?:^|[^\\p{L}])(?:"+BAD+")\\p{L}*");
     private static final java.util.regex.Pattern[] THEMES=new java.util.regex.Pattern[TOPICS.length];
     static {for(int i=0;i<TOPICS.length;i++) THEMES[i]=java.util.regex.Pattern.compile(TOPICS[i][1]);}
     private static int polarity(String s) {
@@ -59,7 +60,7 @@ public final class Analyzer {
             if(!seen.add(key)){r.duplicates++;continue;}
             r.reviews.add(v);r.sources.merge(v.source,1,Integer::sum);
             if(v.rating>0){sum+=v.rating;r.rated++;double[] a=r.scores.computeIfAbsent(v.source,x->new double[2]);a[0]+=v.rating;a[1]++;}
-            String[] clauses=v.text.toLowerCase(Locale.ROOT).split("[.!?;\\n,]+|\\bbut\\b|\\bhowever\\b|(?iu)\\s+(?:но|однако|зато)\\s+");
+            String[] clauses=v.text.toLowerCase(Locale.ROOT).split("[.!?;\\n,]+|\\bbut\\b|\\bhowever\\b|\\s+(?:но|однако|зато)\\s+");
             int[] votes=new int[TOPICS.length];boolean[] mentions=new boolean[TOPICS.length];
             for(String c:clauses){int p=polarity(c);for(int i=0;i<TOPICS.length;i++)if(THEMES[i].matcher(c).find()){mentions[i]=true;votes[i]+=p;}}
             for(int i=0;i<TOPICS.length;i++)if(mentions[i]){

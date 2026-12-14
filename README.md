@@ -1,6 +1,10 @@
 # FrontierPass · Android
 Первый прототип независимого анализа отзывов о заведениях.
 
+## 0.2.1 — Android startup hotfix
+- Removed unsupported Java Unicode regex flag and redundant inline case flags; Android ICU handles Unicode natively.
+- CI installs and launches the compiled APK on an Android 35 emulator before publishing; checks foreground activity and initial home screen, and rejects app crashes.
+
 ## 0.2.0 — visual refresh
 - Material 3-inspired custom native Views, editorial dark hero, tonal cards, vector icons, icon navigation, search filters, rating histogram, paged reviews and accessible minimum touch targets.
 - Existing analysis, persistence and API contract preserved. Demo source marked clearly.
@@ -19,7 +23,7 @@
 
 ## Build
 JDK 17, Gradle 8.9, Android SDK 35. `gradle :app:assembleDebug`.
-APK: `app/build/outputs/apk/debug/app-debug.apk`. CI: Actions → Android APK → artifact FrontierPass-0.2.0-debug.
+APK: `app/build/outputs/apk/debug/app-debug.apk`. CI: Actions → Android APK → artifact FrontierPass-0.2.1-debug.
 Debug APK подписан тестовым ключом, не предназначен для Google Play.
 
 ## API

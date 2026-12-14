@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
         shell.setFocusableInTouchMode(true);
         LinearLayout brand=row();brand.setPadding(dp(20),dp(12),dp(20),dp(12));
         LinearLayout mark=row();mark.setGravity(Gravity.CENTER);mark.setBackground(shape(DARK,13));icon(mark,"brand",LIME,24);brand.addView(mark,new LinearLayout.LayoutParams(dp(42),dp(42)));space(brand,10);
-        TextView title=display("frontierpass",23,INK);brand.addView(title,new LinearLayout.LayoutParams(0,-2,1));brand.addView(chip("BETA · 0.2",GREEN,PALE));add(shell,brand);
+        TextView title=display("frontierpass",23,INK);brand.addView(title,new LinearLayout.LayoutParams(0,-2,1));brand.addView(chip("BETA · 0.2.1",GREEN,PALE));add(shell,brand);
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setVerticalScrollBarEnabled(false);
         content=column();content.setPadding(dp(20),dp(8),dp(20),dp(24));scroll.addView(content);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         line(shell);nav=row();nav.setPadding(dp(5),dp(8),dp(5),dp(8));nav.setBackgroundColor(WHITE);
