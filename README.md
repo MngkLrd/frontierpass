@@ -1,6 +1,11 @@
 # FrontierPass · Android
 Первый прототип независимого анализа отзывов о заведениях.
 
+## 0.2.0 — visual refresh
+- Material 3-inspired custom native Views, editorial dark hero, tonal cards, vector icons, icon navigation, search filters, rating histogram, paged reviews and accessible minimum touch targets.
+- Existing analysis, persistence and API contract preserved. Demo source marked clearly.
+- Fixed missing Android SDK setup in CI.
+
 ## 0.1.0
 - Нативное Android-приложение на Java, Android 8+.
 - Поиск по локальному каталогу, отдельные демонстрационные заведения.
@@ -14,7 +19,7 @@
 
 ## Build
 JDK 17, Gradle 8.9, Android SDK 35. `gradle :app:assembleDebug`.
-APK: `app/build/outputs/apk/debug/app-debug.apk`. CI: Actions → Android APK → artifact FrontierPass-0.1.0-debug.
+APK: `app/build/outputs/apk/debug/app-debug.apk`. CI: Actions → Android APK → artifact FrontierPass-0.2.0-debug.
 Debug APK подписан тестовым ключом, не предназначен для Google Play.
 
 ## API

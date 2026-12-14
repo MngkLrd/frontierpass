@@ -17,6 +17,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
       - name: SDK
         run: sdkmanager "platforms;android-35" "build-tools;34.0.0"
       - name: Analyzer checks
@@ -28,6 +29,6 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: FrontierPass-0.1.0-debug
+          name: FrontierPass-0.2.0-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
