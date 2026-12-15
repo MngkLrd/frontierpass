@@ -3,9 +3,11 @@ import java.util.*;
 
 public final class Analyzer {
     public static final class Review {
-        public final String source,text,url;
+        public final String source,text,url,author;
         public final double rating;
-        public Review(String s,String t,double r,String u) {
+        public Review(String s,String t,double r,String u) {this(s,t,r,u,"");}
+        public Review(String s,String t,double r,String u,String by) {
+            author=by==null?"":by;
             source=s==null||s.trim().isEmpty()?"Не указан":s.trim(); text=t==null?"":t.trim();
             rating=Double.isFinite(r)&&r>=1&&r<=5?r:0; url=u==null?"":u;
         }

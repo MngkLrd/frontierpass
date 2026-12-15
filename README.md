@@ -1,6 +1,14 @@
 # FrontierPass · Android
 Первый прототип независимого анализа отзывов о заведениях.
 
+## 0.3.0 — real places and reviews
+- Keyless user-triggered Nominatim search (OSM attribution, in-memory cache, throttled requests, configurable HTTPS endpoint).
+- Mangrove read-only open reviews, CC BY 4.0, text reviews only; rating conversion 0–100 to 1–5. Original review links and available author names.
+- Reviewed places discovery: clear search and press «Места с отзывами · Mangrove», or enter place name; results may include opinion-text matches, grouped by exact subject URI. Open a card to fetch up to 100 reviews.
+- Place search requires name and city. Coverage varies and no results are not a negative rating. No Google/Yandex/2GIS reviews or paid aggregator are connected. Additional licensed HTTPS API remains optional.
+- No precise GPS collected. Explicit search queries go to configured geocoder or Mangrove; selected place subject goes to Mangrove. OpenStreetMap data ODbL. Not a production deployment; switch geocoder or self-host for larger traffic.
+- Links: https://operations.osmfoundation.org/policies/nominatim/ ; https://www.openstreetmap.org/copyright ; https://docs.mangrove.reviews/ ; https://creativecommons.org/licenses/by/4.0/
+
 ## 0.2.1 — Android startup hotfix
 - Removed unsupported Java Unicode regex flag and redundant inline case flags; Android ICU handles Unicode natively.
 - CI installs and launches the compiled APK on an Android 35 emulator before publishing; checks foreground activity and initial home screen, and rejects app crashes.
@@ -19,11 +27,11 @@
 - Опциональный HTTPS API для лицензированных источников. По умолчанию не настроен.
 - Автоматическая debug APK сборка на GitHub Actions.
 
-Демонстрационные заведения и отзывы вымышлены. Анализ основан на правилах, не LLM, и может ошибаться на сарказме, сложных фразах и незнакомых словах. Отзывы импортируются только если пользователь вправе их использовать. Не загружаются автоматически с Google, Яндекса или 2ГИС. Локальное хранилище не отправляется наружу. При использовании API отправляется только поисковый запрос; API должен предоставлять разрешённые для такого использования данные.
+Демонстрационные заведения и отзывы вымышлены. Анализ основан на правилах, не LLM, и может ошибаться на сарказме, сложных фразах и незнакомых словах. Отзывы импортируются только если пользователь вправе их использовать. Не загружаются автоматически с Google, Яндекса или 2ГИС; с 0.3.0 открытые отзывы Mangrove доступны онлайн. Локальное хранилище не отправляется наружу. При использовании API отправляется только поисковый запрос; API должен предоставлять разрешённые для такого использования данные.
 
 ## Build
 JDK 17, Gradle 8.9, Android SDK 35. `gradle :app:assembleDebug`.
-APK: `app/build/outputs/apk/debug/app-debug.apk`. CI: Actions → Android APK → artifact FrontierPass-0.2.1-debug.
+APK: `app/build/outputs/apk/debug/app-debug.apk`. CI: Actions → Android APK → artifact FrontierPass-0.3.0-debug.
 Debug APK подписан тестовым ключом, не предназначен для Google Play.
 
 ## API

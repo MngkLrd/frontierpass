@@ -25,9 +25,9 @@ public class MainActivity extends Activity {
     private final Set<String> favorites=new HashSet<>();
     private int screen=0, generation=0; private String query="", endpoint="";
     private EditText search; private Place active; private SharedPreferences prefs;
-    private int filter=0, reviewLimit=8; private LinearLayout filters; private ScrollView scroll;
+    private int filter=2, reviewLimit=8; private String geocoder=OpenPlaces.OSM; private boolean searching=false; private LinearLayout filters; private ScrollView scroll;
     private static class Place {
-        String id,name,address,category; boolean demo,online;
+        String id,name,address,category,subject="",loadError=""; boolean demo,online,osm,loaded,loading;
         final List<Analyzer.Review> reviews=new ArrayList<>();
         Place(String i,String n,String a,String c,boolean d){id=i;name=n;address=a;category=c;demo=d;}
         Analyzer.Result report(){return Analyzer.analyze(reviews);}
@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         prefs=getSharedPreferences("frontier",MODE_PRIVATE);
         endpoint=prefs.getString("endpoint","");
+        geocoder=prefs.getString("geocoder",OpenPlaces.OSM);
         favorites.addAll(prefs.getStringSet("favorites",Collections.emptySet()));
         demos();load(); home();
         if(Intent.ACTION_SEND.equals(getIntent().getAction())) importer(getIntent().getStringExtra(Intent.EXTRA_TEXT));
@@ -83,12 +84,12 @@ public class MainActivity extends Activity {
     private void icon(LinearLayout p,String type,int color,int size){p.addView(glyph(type,color),new LinearLayout.LayoutParams(dp(size),dp(size)));}
     private String categoryIcon(Place p){String v=p.category.toLowerCase(Locale.ROOT);return v.contains("кафе")||v.contains("coffee")?"coffee":v.contains("ресторан")||v.contains("restaurant")?"food":"place";}
     private void base(int tab){
-        screen=tab;active=null;generation++;
+        screen=tab;active=null;generation++;searching=false;
         shell=column();shell.setBackgroundColor(BG);
         shell.setFocusableInTouchMode(true);
         LinearLayout brand=row();brand.setPadding(dp(20),dp(12),dp(20),dp(12));
         LinearLayout mark=row();mark.setGravity(Gravity.CENTER);mark.setBackground(shape(DARK,13));icon(mark,"brand",LIME,24);brand.addView(mark,new LinearLayout.LayoutParams(dp(42),dp(42)));space(brand,10);
-        TextView title=display("frontierpass",23,INK);brand.addView(title,new LinearLayout.LayoutParams(0,-2,1));brand.addView(chip("BETA · 0.2.1",GREEN,PALE));add(shell,brand);
+        TextView title=display("frontierpass",23,INK);brand.addView(title,new LinearLayout.LayoutParams(0,-2,1));brand.addView(chip("BETA · 0.3.0",GREEN,PALE));add(shell,brand);
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setVerticalScrollBarEnabled(false);
         content=column();content.setPadding(dp(20),dp(8),dp(20),dp(24));scroll.addView(content);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         line(shell);nav=row();nav.setPadding(dp(5),dp(8),dp(5),dp(8));nav.setBackgroundColor(WHITE);
@@ -111,14 +112,18 @@ public class MainActivity extends Activity {
         LinearLayout searchBox=row();searchBox.setBackground(border(WHITE,24,LINE));searchBox.setPadding(dp(16),dp(3),dp(8),dp(3));icon(searchBox,"search",GREEN,22);space(searchBox,8);
         search=field("Найти заведение",false);search.setBackgroundColor(Color.TRANSPARENT);search.setPadding(dp(4),dp(12),dp(4),dp(12));search.setText(query);search.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);searchBox.addView(search,new LinearLayout.LayoutParams(0,-2,1));
         TextView clear=button("×",MUTED,WHITE,()->search.setText(""));clear.setContentDescription("Очистить поиск");clear.setTextSize(22);clear.setPadding(0,0,0,0);searchBox.addView(clear,new LinearLayout.LayoutParams(dp(48),dp(48)));add(content,searchBox);gap(content,12);
-        if(!endpoint.isEmpty()){add(content,button("Найти в подключённых источниках",WHITE,GREEN,()->onlineSearch(search.getText().toString())));gap(content,12);search.setOnEditorActionListener((v,action,event)->{if(action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){onlineSearch(search.getText().toString());return true;}return false;});}
-        else {add(content,text("Локальный режим · реальные источники пока не подключены",12,MUTED,false));gap(content,20);}
+        add(content,button("Найти реальные заведения",WHITE,GREEN,()->liveSearch(false)));gap(content,8);
+        add(content,button("Места с отзывами · Mangrove",GREEN,PALE,()->liveSearch(true)));gap(content,8);
+        search.setOnEditorActionListener((v,action,event)->{if(action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){liveSearch(false);return true;}return false;});
+        if(!endpoint.isEmpty()){add(content,button("Поиск по дополнительному API",GREEN,PALE,()->onlineSearch(search.getText().toString())));gap(content,8);}
+        add(content,text("Поиск: © OpenStreetMap contributors. Отзывы: Mangrove · CC BY 4.0. Запрос отправляется только по нажатию.",12,MUTED,false));gap(content,8);
+        add(content,button("Источники и лицензии",GREEN,BG,this::sourcesInfo));gap(content,12);
         filters=row();add(content,filters);renderFilters();gap(content,16);
         results=column();add(content,results);renderSearch();
-        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){} public void onTextChanged(CharSequence s,int st,int before,int count){query=s.toString();generation++;remote.clear();renderSearch();}public void afterTextChanged(Editable e){}});
+        search.addTextChangedListener(new TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){} public void onTextChanged(CharSequence s,int st,int before,int count){query=s.toString();generation++;searching=false;remote.clear();renderSearch();}public void afterTextChanged(Editable e){}});
     }
     private void renderFilters(){
-        filters.removeAllViews();String[] labels={"Все места","Демо","Мои данные"};
+        filters.removeAllViews();String[] labels={"Все места","Демо","Реальные"};
         for(int i=0;i<labels.length;i++){final int ix=i;TextView v=button(labels[i],i==filter?WHITE:MUTED,i==filter?DARK:WHITE,()->{filter=ix;renderFilters();renderSearch();});v.setTextSize(13);v.setPadding(dp(7),dp(10),dp(7),dp(10));v.setSelected(i==filter);filters.addView(v,new LinearLayout.LayoutParams(0,-2,1));if(i<labels.length-1)space(filters,6);}
     }
     private boolean matches(Place p,String q){return (filter==0||(filter==1&&p.demo)||(filter==2&&!p.demo))&&(p.name+" "+p.address+" "+p.category).toLowerCase(Locale.ROOT).contains(q);}
@@ -128,29 +133,37 @@ public class MainActivity extends Activity {
         for(Place p:local)if(matches(p,q))found.add(p);
         LinearLayout head=row();head.addView(text("Заведения",21,INK,true),new LinearLayout.LayoutParams(0,-2,1));head.addView(chip(String.valueOf(found.size()),GREEN,PALE));add(results,head);gap(results,12);
         for(Place p:found)placeCard(results,p);
-        if(found.isEmpty())empty(results,"Пока ничего нет","Измените запрос или добавьте отзывы о нужном месте.","Добавить отзывы",()->importer(null));
+        if(found.isEmpty()&&!searching)empty(results,"Найдите нужное место","Введите название вместе с городом или откройте подборку мест с реальными отзывами.","Места с отзывами",()->liveSearch(true));
     }
     private void placeCard(LinearLayout parent,Place p){
         Analyzer.Result a=p.report();LinearLayout c=card(parent);LinearLayout r=row();
         LinearLayout tile=row();tile.setGravity(Gravity.CENTER);tile.setBackground(shape(p.demo?PALE:0xffE9E9F5,18));icon(tile,categoryIcon(p),GREEN,28);r.addView(tile,new LinearLayout.LayoutParams(dp(56),dp(56)));space(r,12);
         LinearLayout name=column();add(name,text(p.name,19,INK,true));gap(name,5);add(name,text(p.category+(p.address.isEmpty()?"":" · "+p.address),13,MUTED,false));r.addView(name,new LinearLayout.LayoutParams(0,-2,1));space(r,8);
         LinearLayout rating=column();rating.setGravity(Gravity.CENTER);rating.setBackground(shape(PALE,15));rating.setPadding(dp(10),dp(8),dp(10),dp(8));add(rating,display(a.rated==0?"—":fmt(a.average),23,GREEN));TextView scale=text("из 5",10,GREEN,false);scale.setGravity(Gravity.CENTER);add(rating,scale);r.addView(rating,new LinearLayout.LayoutParams(-2,-2));add(c,r);gap(c,15);
-        LinearLayout meta=row();meta.addView(chip(p.demo?"ДЕМО":p.online?"API":"ИМПОРТ",GREEN,PALE));space(meta,8);meta.addView(text(a.reviews.size()+" отзывов · "+a.sources.size()+" ист.",12,MUTED,false),new LinearLayout.LayoutParams(0,-2,1));add(c,meta);gap(c,14);line(c);gap(c,13);
+        LinearLayout meta=row();meta.addView(chip(p.demo?"ДЕМО":!p.subject.isEmpty()?"LIVE":p.online?"API":"ИМПОРТ",GREEN,PALE));space(meta,8);meta.addView(text(!p.subject.isEmpty()&&!p.loaded?"Отзывы по нажатию":a.reviews.size()+" отзывов · "+a.sources.size()+" ист.",12,MUTED,false),new LinearLayout.LayoutParams(0,-2,1));add(c,meta);gap(c,14);line(c);gap(c,13);
         for(boolean positive:new boolean[]{true,false}){
             Analyzer.Topic best=null;for(Analyzer.Topic t:a.topics)if((positive?t.positive:t.negative)>0&&(best==null||(positive?t.positive:t.negative)>(positive?best.positive:best.negative)))best=t;
             if(best!=null){LinearLayout tag=row();TextView sign=chip(positive?"+":"−",positive?GREEN:RED,positive?PALE:PINK);tag.addView(sign);space(tag,9);tag.addView(text(best.name,14,INK,false),new LinearLayout.LayoutParams(0,-2,1));tag.addView(text(String.valueOf(positive?best.positive:best.negative),13,positive?GREEN:RED,true));add(c,tag);gap(c,7);}
         }
-        gap(c,6);LinearLayout action=row();action.setBackground(ripple(PALE,16,0x22125A43));action.setMinimumHeight(dp(48));action.setPadding(dp(14),dp(10),dp(14),dp(10));action.addView(text("Смотреть анализ",14,GREEN,true),new LinearLayout.LayoutParams(0,-2,1));icon(action,"arrow",GREEN,20);action.setFocusable(true);action.setOnClickListener(v->{reviewLimit=8;detail(p);});add(c,action);
+        gap(c,6);LinearLayout action=row();action.setBackground(ripple(PALE,16,0x22125A43));action.setMinimumHeight(dp(48));action.setPadding(dp(14),dp(10),dp(14),dp(10));action.addView(text("Смотреть анализ",14,GREEN,true),new LinearLayout.LayoutParams(0,-2,1));icon(action,"arrow",GREEN,20);action.setFocusable(true);action.setOnClickListener(v->{reviewLimit=8;openPlace(p);});add(c,action);
     }
     private void detail(Place p){
-        base(screen);active=p;LinearLayout top=row();TextView back=button("‹  Назад",GREEN,PALE,this::backFromDetail);back.setPadding(dp(16),dp(12),dp(16),dp(12));top.addView(back);top.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));top.addView(chip(p.demo?"ДЕМО":p.online?"API":"ИМПОРТ",GREEN,PALE));add(content,top);gap(content,18);
+        base(screen);active=p;LinearLayout top=row();TextView back=button("‹  Назад",GREEN,PALE,this::backFromDetail);back.setPadding(dp(16),dp(12),dp(16),dp(12));top.addView(back);top.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));top.addView(chip(p.demo?"ДЕМО":!p.subject.isEmpty()?"LIVE":p.online?"API":"ИМПОРТ",GREEN,PALE));add(content,top);gap(content,18);
         heading(content,p.name,p.category+(p.address.isEmpty()?"":" · "+p.address));
         Analyzer.Result a=p.report();LinearLayout h=hero(content);
         add(h,text("СВОДНЫЙ РЕЙТИНГ",11,LIME,true));gap(h,10);LinearLayout r=row();r.addView(display(a.rated==0?"—":fmt(a.average),58,WHITE));space(r,9);r.addView(text("/ 5",23,SOFT,false));add(h,r);gap(h,8);
         int[] bins=new int[5];for(Analyzer.Review v:a.reviews)if(v.rating>0)bins[Math.max(0,Math.min(4,(int)Math.round(v.rating)-1))]++;
         if(a.rated>0){LinearLayout track=row();track.setBackground(shape(0xff304A3E,8));track.setClipToOutline(true);int[] colors={0xffE8A09A,0xffD7A18B,0xffDDCB86,0xffA3C891,LIME};for(int i=0;i<5;i++)if(bins[i]>0){View v=new View(this);v.setBackgroundColor(colors[i]);track.addView(v,new LinearLayout.LayoutParams(0,dp(10),bins[i]));}add(h,track);gap(h,6);LinearLayout legend=row();legend.addView(text("1 ★",11,SOFT,false),new LinearLayout.LayoutParams(0,-2,1));legend.addView(text("5 ★",11,SOFT,false));add(h,legend);gap(h,14);}
         LinearLayout metrics=row();metric(metrics,String.valueOf(a.reviews.size()),"Отзывы",WHITE);metric(metrics,String.valueOf(a.sources.size()),"Источники",WHITE);metric(metrics,String.valueOf(a.rated),"Оценки",WHITE);add(h,metrics);gap(h,16);
-        add(h,text(p.demo?"Вымышленные демонстрационные отзывы.":p.online?"Полнота зависит от поставщика данных.":"Отзывы добавлены пользователем.",12,SOFT,false));
+        add(h,text(p.demo?"Вымышленные демонстрационные отзывы.":!p.subject.isEmpty()?"Mangrove · открытые текстовые отзывы. Это не рейтинг Google или Яндекса.":p.online?"Полнота зависит от поставщика данных.":"Отзывы добавлены пользователем.",12,SOFT,false));
+        if(!p.subject.isEmpty()){
+            if(p.osm){add(content,text("Место: © OpenStreetMap contributors (ODbL).",12,MUTED,false));gap(content,8);}
+            add(content,text("Отзывы: Mangrove / Open Reviews Association · CC BY 4.0. Оценки приведены к шкале 1–5.",12,MUTED,false));gap(content,8);
+            if(p.loading){add(content,text("Загружаем реальные отзывы…",15,GREEN,true));gap(content,12);}
+            else if(!p.loadError.isEmpty()){add(content,text(p.loadError,14,RED,false));gap(content,8);add(content,button("Повторить загрузку",WHITE,GREEN,()->fetchReviews(p)));gap(content,12);}
+            else if(p.loaded&&a.reviews.isEmpty()){add(content,text("В Mangrove не найдено текстовых отзывов об этом месте. Это не означает, что отзывов нет на других площадках.",14,MUTED,false));gap(content,12);}
+            add(content,button("Открыть место на карте",GREEN,PALE,()->openMap(p)));gap(content,14);
+        }
         if(!p.online){add(content,button(favorites.contains(p.id)?"Убрать из избранного":"Сохранить в избранное",GREEN,PALE,()->{if(!favorites.add(p.id))favorites.remove(p.id);prefs.edit().putStringSet("favorites",new HashSet<>(favorites)).apply();detail(p);}));gap(content,22);}
         if(a.duplicates>0){add(content,text("Исключено точных текстовых дублей: "+a.duplicates,13,MUTED,false));gap(content,12);}
         section(content,"Что нравится");topicList(content,a,true);
@@ -160,7 +173,7 @@ public class MainActivity extends Activity {
         if(a.sources.isEmpty())add(src,text("Источников пока нет.",14,MUTED,false));
         add(content,text("Сводка основана на словарных правилах. Один отзыв может затрагивать несколько тем. Неоднозначные фразы не включены в плюсы и минусы.",12,MUTED,false));gap(content,20);
         section(content,"Исходные отзывы · "+a.reviews.size());int shown=0;
-        for(Analyzer.Review v:a.reviews){if(shown++>=reviewLimit)break;LinearLayout item=card(content);LinearLayout header=row();header.addView(text(v.source,14,GREEN,true),new LinearLayout.LayoutParams(0,-2,1));if(v.rating>0)header.addView(chip(fmt(v.rating)+" / 5",GREEN,PALE));add(item,header);gap(item,10);add(item,text(v.text,15,INK,false));
+        for(Analyzer.Review v:a.reviews){if(shown++>=reviewLimit)break;LinearLayout item=card(content);LinearLayout header=row();header.addView(text(v.source,14,GREEN,true),new LinearLayout.LayoutParams(0,-2,1));if(v.rating>0)header.addView(chip(fmt(v.rating)+" / 5",GREEN,PALE));add(item,header);gap(item,10);if(!v.author.isEmpty()){add(item,text("Автор: "+v.author,12,MUTED,false));gap(item,5);}add(item,text(v.text,15,INK,false));
             if(v.url.startsWith("https://")||v.url.startsWith("http://")){gap(item,10);add(item,button("Перейти к источнику",GREEN,PALE,()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(v.url)));}catch(Exception e){toast("Не удалось открыть ссылку");}}));}
         }
         if(a.reviews.size()>reviewLimit)add(content,button("Показать ещё "+Math.min(20,a.reviews.size()-reviewLimit),GREEN,PALE,()->{int y=scroll.getScrollY();reviewLimit+=20;detail(p);scroll.post(()->scroll.scrollTo(0,y));}));
@@ -199,8 +212,40 @@ public class MainActivity extends Activity {
         LinearLayout c=card(content);section(c,"HTTPS API");EditText url=field("https://api.example.org",false);url.setText(endpoint);add(c,url);gap(c,10);
         add(c,text("Необязательный сервер с разрешёнными источниками. Отправляется только поисковая строка. В этой версии сервер не входит в поставку.",13,MUTED,false));gap(c,12);
         add(c,button("Сохранить",WHITE,GREEN,()->{String v=url.getText().toString().trim().replaceAll("/+$","");try{URI u=URI.create(v);if(!v.isEmpty()&&(!"https".equalsIgnoreCase(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null||u.getQuery()!=null||u.getFragment()!=null))throw new IllegalArgumentException();}catch(Exception e){toast("Введите корректный HTTPS адрес");return;}endpoint=v;remote.clear();prefs.edit().putString("endpoint",v).apply();toast("Сохранено");}));
+        LinearLayout geo=card(content);section(geo,"Поиск заведений");EditText g=field("HTTPS адрес Nominatim",false);g.setText(geocoder);add(geo,g);gap(geo,10);add(geo,button("Сохранить сервер поиска",WHITE,GREEN,()->{String v=g.getText().toString().trim().replaceAll("/+$","");try{URI u=URI.create(v);if(!"https".equalsIgnoreCase(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null||u.getQuery()!=null||u.getFragment()!=null)throw new Exception();geocoder=v;prefs.edit().putString("geocoder",v).apply();toast("Сохранено");}catch(Exception e){toast("Введите корректный HTTPS адрес");}}));gap(geo,8);add(geo,button("Источники и лицензии",GREEN,PALE,this::sourcesInfo));
         LinearLayout d=card(content);section(d,"Локальные данные");add(d,text("Импортированные отзывы и избранное хранятся на устройстве. API-ответы остаются только в памяти.",13,MUTED,false));gap(d,12);add(d,button("Очистить импорт и избранное",RED,PINK,()->new AlertDialog.Builder(this).setTitle("Удалить локальные данные?").setMessage("Демонстрационные заведения останутся.").setNegativeButton("Отмена",null).setPositiveButton("Удалить",(di,w)->{local.removeIf(p->!p.demo);favorites.clear();save();prefs.edit().remove("favorites").apply();toast("Удалено");}).show()));
     }
+    private void sourcesInfo(){
+        new AlertDialog.Builder(this).setTitle("Открытые источники").setItems(new String[]{"OpenStreetMap · ODbL","Правила Nominatim","Mangrove · CC BY 4.0","Лицензия CC BY 4.0","Конфиденциальность Mangrove"},(d,i)->openUrl(new String[]{"https://www.openstreetmap.org/copyright","https://operations.osmfoundation.org/policies/nominatim/","https://mangrove.reviews/","https://creativecommons.org/licenses/by/4.0/","https://mangrove.reviews/terms"}[i])).show();
+    }
+    private void openUrl(String url){try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){toast("Не удалось открыть ссылку");}}
+    private void openMap(Place p){String[] c=OpenPlaces.coords(p.subject).split(",");if(c.length>=2)openUrl("https://www.openstreetmap.org/?mlat="+OpenPlaces.enc(c[0])+"&mlon="+OpenPlaces.enc(c[1])+"#map=19/"+OpenPlaces.enc(c[0])+"/"+OpenPlaces.enc(c[1]));}
+    private void liveSearch(boolean reviewed){
+        if(searching)return;
+        String q=search.getText().toString().trim();if(!reviewed&&q.length()<2){toast("Введите название и город");return;}
+        filter=2;renderFilters();remote.clear();searching=true;final int ticket=++generation;final String server=geocoder;
+        renderSearch();add(results,text("Получаем реальные данные…",14,GREEN,true));
+        new Thread(()->{
+            List<Place> found=new ArrayList<>();String err="";
+            try{JSONArray arr=reviewed?OpenPlaces.reviewed(q):OpenPlaces.search(q,server);for(int i=0;i<arr.length();i++){Place p=decode(arr.getJSONObject(i));p.online=true;found.add(p);}}
+            catch(Exception e){err="Источник недоступен: "+e.getMessage();}
+            final String message=err;
+            runOnUiThread(()->{if(ticket!=generation||screen!=0||active!=null||isFinishing()||isDestroyed())return;searching=false;remote.clear();remote.addAll(found);renderSearch();if(!message.isEmpty())add(results,text(message,14,RED,false));else if(found.isEmpty())add(results,text(reviewed?"В открытой базе нет подходящих отзывов. Очистите запрос для просмотра последних отзывов.":"Не найдено заведений. Уточните название и город.",14,MUTED,false));});
+        }).start();
+    }
+    private void openPlace(Place p){
+        if(!p.subject.isEmpty()&&!p.loaded&&!p.loading)fetchReviews(p);else detail(p);
+    }
+    private void fetchReviews(Place p){
+        if(p.loading)return;p.loading=true;p.loadError="";detail(p);
+        new Thread(()->{
+            List<Analyzer.Review> list=new ArrayList<>();String err="";
+            try{JSONArray a=OpenPlaces.reviews(p.subject);for(int i=0;i<a.length();i++)list.add(decodeReview(a.getJSONObject(i)));}
+            catch(Exception e){err="Не удалось загрузить отзывы: "+e.getMessage();}
+            final String msg=err;runOnUiThread(()->{if(isFinishing()||isDestroyed())return;p.loading=false;p.loadError=msg;if(msg.isEmpty()){if(!list.isEmpty()||p.reviews.isEmpty()){p.reviews.clear();p.reviews.addAll(list);}p.loaded=true;}if(active==p)detail(p);});
+        }).start();
+    }
+    private Analyzer.Review decodeReview(JSONObject v){return new Analyzer.Review(v.optString("source"),v.optString("text"),v.optDouble("rating",0),v.optString("url"),v.optString("author",""));}
     private void onlineSearch(String q){
         if(q.trim().isEmpty()){toast("Введите название");return;}filter=0;renderFilters();final int ticket=++generation;final String base=endpoint;remote.clear();renderSearch();add(results,text("Загрузка из API…",14,MUTED,false));
         new Thread(()->{
@@ -216,7 +261,7 @@ public class MainActivity extends Activity {
     }
     private Place decode(JSONObject j)throws JSONException{
         Place p=new Place(j.optString("id",UUID.randomUUID().toString()),j.getString("name"),j.optString("address",""),j.optString("category","Заведение"),false);
-        JSONArray a=j.optJSONArray("reviews");if(a!=null)for(int i=0;i<Math.min(a.length(),10000);i++){JSONObject v=a.getJSONObject(i);p.reviews.add(new Analyzer.Review(v.optString("source"),v.optString("text"),v.optDouble("rating",0),v.optString("url")));}return p;
+        p.subject=j.optString("subject","");p.osm=j.optBoolean("osm",false);JSONArray a=j.optJSONArray("reviews");if(a!=null)for(int i=0;i<Math.min(a.length(),10000);i++)p.reviews.add(decodeReview(a.getJSONObject(i)));return p;
     }
     private void load(){try{JSONArray a=new JSONArray(prefs.getString("places","[]"));for(int i=0;i<a.length();i++)local.add(decode(a.getJSONObject(i)));}catch(Exception e){toast("Не удалось прочитать сохранённые данные");}}
     private void save(){try{JSONArray a=new JSONArray();for(Place p:local)if(!p.demo&&!p.online){JSONObject j=new JSONObject();j.put("id",p.id);j.put("name",p.name);j.put("address",p.address);j.put("category",p.category);JSONArray rs=new JSONArray();for(Analyzer.Review r:p.reviews){JSONObject x=new JSONObject();x.put("source",r.source);x.put("text",r.text);x.put("rating",r.rating);x.put("url",r.url);rs.put(x);}j.put("reviews",rs);a.put(j);}prefs.edit().putString("places",a.toString()).apply();}catch(Exception e){toast("Ошибка сохранения");}}
