@@ -40,6 +40,19 @@ jobs:
           mkdir -p /tmp/frontier-tests
           javac -encoding UTF-8 -d /tmp/frontier-tests app/src/main/java/com/frontierpass/app/Analyzer.java tests/AnalyzerTest.java
           java -cp /tmp/frontier-tests AnalyzerTest
+      - name: Bundle open OCR models
+        run: |
+          mkdir -p app/src/main/assets/tessdata
+          for lang in rus eng; do
+            curl --fail --location --retry 3 "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/65727574dfcd264acbb0c3e07860e4e9e9b22185/$lang.traineddata" -o "app/src/main/assets/tessdata/$lang.traineddata"
+            test "$(wc -c < "app/src/main/assets/tessdata/$lang.traineddata")" -gt 1000000
+          done
+          curl --fail --location --retry 3 https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/65727574dfcd264acbb0c3e07860e4e9e9b22185/LICENSE -o app/src/main/assets/tessdata/LICENSE
+      - name: Import parser checks
+        run: |
+          mkdir -p /tmp/frontier-import
+          javac -encoding UTF-8 -d /tmp/frontier-import app/src/main/java/com/frontierpass/app/{Analyzer,ImportText}.java tests/ImportTextTest.java
+          java -cp /tmp/frontier-import com.frontierpass.app.ImportTextTest
       - name: Assemble APK
         run: gradle --no-daemon :app:assembleDebug
       - name: Enable KVM for emulator
@@ -59,6 +72,6 @@ jobs:
           script: bash tests/android-smoke.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: FrontierPass-0.4.0-debug
+          name: FrontierPass-0.5.0-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

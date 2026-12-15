@@ -1,6 +1,14 @@
 # FrontierPass · Android
 Первый прототип независимого анализа отзывов о заведениях.
 
+## 0.5.0 — free local-first mode
+- OpenStreetMap and Mangrove remain available; paid gateway is no longer exposed in the standard UI.
+- Open review platforms manually from a venue, share user-selected text or images, import UTF-8 TXT or up to eight screenshots, edit OCR output, label sources, optionally enter ratings, and merge into a persistent venue.
+- Offline OCR: Tesseract4Android 4.9.0 (Apache-2.0), bundled rus+eng tessdata_fast 4.1.0 models fetched at build time from pinned commit. No image upload. Review analysis remains local rule-based, not an LLM. No automated crawling or bypass of site restrictions.
+- Google, Yandex, 2GIS, Flamp, Zoon and others are manual import sources, not automatic API integrations. User must verify extracted text, source, venue and review boundaries.
+- Local setup: obtain the two traineddata files and LICENSE at the pinned revision in CI before Gradle assembleDebug.
+- License links: https://github.com/adaptech-cz/Tesseract4Android ; https://github.com/tesseract-ocr/tessdata_fast
+
 ## 0.4.0 — optional multi-source gateway
 - Read-only Rewio gateway in server/ with approved venue catalog and source attribution. API key, deployment and provider rights required; not active by default.
 - Android multi-source search uses configured HTTPS gateway. See server/README.md.
@@ -35,7 +43,7 @@
 
 ## Build
 JDK 17, Gradle 8.9, Android SDK 35. `gradle :app:assembleDebug`.
-APK: `app/build/outputs/apk/debug/app-debug.apk`. CI: Actions → Android APK → artifact FrontierPass-0.4.0-debug.
+APK: `app/build/outputs/apk/debug/app-debug.apk`. CI: Actions → Android APK → artifact FrontierPass-0.5.0-debug.
 Debug APK подписан тестовым ключом, не предназначен для Google Play.
 
 ## API

@@ -9,3 +9,5 @@ local.properties
 server/catalog.json
 .env
 __pycache__/
+
+app/src/main/assets/tessdata/
