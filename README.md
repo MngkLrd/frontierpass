@@ -1,6 +1,10 @@
 # FrontierPass · Android
 Первый прототип независимого анализа отзывов о заведениях.
 
+## 0.4.0 — optional multi-source gateway
+- Read-only Rewio gateway in server/ with approved venue catalog and source attribution. API key, deployment and provider rights required; not active by default.
+- Android multi-source search uses configured HTTPS gateway. See server/README.md.
+
 ## 0.3.0 — real places and reviews
 - Keyless user-triggered Nominatim search (OSM attribution, in-memory cache, throttled requests, configurable HTTPS endpoint).
 - Mangrove read-only open reviews, CC BY 4.0, text reviews only; rating conversion 0–100 to 1–5. Original review links and available author names.
@@ -31,7 +35,7 @@
 
 ## Build
 JDK 17, Gradle 8.9, Android SDK 35. `gradle :app:assembleDebug`.
-APK: `app/build/outputs/apk/debug/app-debug.apk`. CI: Actions → Android APK → artifact FrontierPass-0.3.0-debug.
+APK: `app/build/outputs/apk/debug/app-debug.apk`. CI: Actions → Android APK → artifact FrontierPass-0.4.0-debug.
 Debug APK подписан тестовым ключом, не предназначен для Google Play.
 
 ## API

@@ -89,7 +89,7 @@ public class MainActivity extends Activity {
         shell.setFocusableInTouchMode(true);
         LinearLayout brand=row();brand.setPadding(dp(20),dp(12),dp(20),dp(12));
         LinearLayout mark=row();mark.setGravity(Gravity.CENTER);mark.setBackground(shape(DARK,13));icon(mark,"brand",LIME,24);brand.addView(mark,new LinearLayout.LayoutParams(dp(42),dp(42)));space(brand,10);
-        TextView title=display("frontierpass",23,INK);brand.addView(title,new LinearLayout.LayoutParams(0,-2,1));brand.addView(chip("BETA · 0.3.0",GREEN,PALE));add(shell,brand);
+        TextView title=display("frontierpass",23,INK);brand.addView(title,new LinearLayout.LayoutParams(0,-2,1));brand.addView(chip("BETA · 0.4.0",GREEN,PALE));add(shell,brand);
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setVerticalScrollBarEnabled(false);
         content=column();content.setPadding(dp(20),dp(8),dp(20),dp(24));scroll.addView(content);shell.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         line(shell);nav=row();nav.setPadding(dp(5),dp(8),dp(5),dp(8));nav.setBackgroundColor(WHITE);
@@ -115,7 +115,8 @@ public class MainActivity extends Activity {
         add(content,button("Найти реальные заведения",WHITE,GREEN,()->liveSearch(false)));gap(content,8);
         add(content,button("Места с отзывами · Mangrove",GREEN,PALE,()->liveSearch(true)));gap(content,8);
         search.setOnEditorActionListener((v,action,event)->{if(action==android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH){liveSearch(false);return true;}return false;});
-        if(!endpoint.isEmpty()){add(content,button("Поиск по дополнительному API",GREEN,PALE,()->onlineSearch(search.getText().toString())));gap(content,8);}
+        if(!endpoint.isEmpty()){add(content,button("Поиск по нескольким отзовикам",WHITE,GREEN,()->onlineSearch(search.getText().toString())));gap(content,8);}else{add(content,button("Подключить дополнительные отзовики",GREEN,PALE,this::settings));gap(content,8);}
+        add(content,text("Яндекс Карты · Google Maps · 2ГИС · Zoon · Flamp: через настроенный сервер и доступ к данным.",12,MUTED,false));gap(content,8);
         add(content,text("Поиск: © OpenStreetMap contributors. Отзывы: Mangrove · CC BY 4.0. Запрос отправляется только по нажатию.",12,MUTED,false));gap(content,8);
         add(content,button("Источники и лицензии",GREEN,BG,this::sourcesInfo));gap(content,12);
         filters=row();add(content,filters);renderFilters();gap(content,16);
@@ -209,7 +210,7 @@ public class MainActivity extends Activity {
     }
     private void settings(){
         base(3);heading(content,"Настройки","Подключение источников и управление данными.");
-        LinearLayout c=card(content);section(c,"HTTPS API");EditText url=field("https://api.example.org",false);url.setText(endpoint);add(c,url);gap(c,10);
+        LinearLayout c=card(content);section(c,"Сервер отзывов");EditText url=field("https://api.example.org",false);url.setText(endpoint);add(c,url);gap(c,10);add(c,text("Адрес сервера FrontierPass. Для Rewio необходимы API-доступ и заранее зарегистрированные карточки заведений.",13,MUTED,false));gap(c,8);
         add(c,text("Необязательный сервер с разрешёнными источниками. Отправляется только поисковая строка. В этой версии сервер не входит в поставку.",13,MUTED,false));gap(c,12);
         add(c,button("Сохранить",WHITE,GREEN,()->{String v=url.getText().toString().trim().replaceAll("/+$","");try{URI u=URI.create(v);if(!v.isEmpty()&&(!"https".equalsIgnoreCase(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null||u.getQuery()!=null||u.getFragment()!=null))throw new IllegalArgumentException();}catch(Exception e){toast("Введите корректный HTTPS адрес");return;}endpoint=v;remote.clear();prefs.edit().putString("endpoint",v).apply();toast("Сохранено");}));
         LinearLayout geo=card(content);section(geo,"Поиск заведений");EditText g=field("HTTPS адрес Nominatim",false);g.setText(geocoder);add(geo,g);gap(geo,10);add(geo,button("Сохранить сервер поиска",WHITE,GREEN,()->{String v=g.getText().toString().trim().replaceAll("/+$","");try{URI u=URI.create(v);if(!"https".equalsIgnoreCase(u.getScheme())||u.getHost()==null||u.getUserInfo()!=null||u.getQuery()!=null||u.getFragment()!=null)throw new Exception();geocoder=v;prefs.edit().putString("geocoder",v).apply();toast("Сохранено");}catch(Exception e){toast("Введите корректный HTTPS адрес");}}));gap(geo,8);add(geo,button("Источники и лицензии",GREEN,PALE,this::sourcesInfo));
